@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bandit Bootcamp · OverTheWire Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;0,800;1,400&family=VT323&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#070b12;
+    --bg2:#0b1220;
+    --panel:#0e1828;
+    --panel2:#11203a;
+    --line:#1c2e4a;
+    --green:#39ff14;
+    --green-soft:#7dffb0;
+    --cyan:#22d3ee;
+    --pink:#ff5edb;
+    --amber:#ffd166;
+    --red:#ff5c7a;
+    --text:#cfe9e0;
+    --muted:#5d7799;
+    --mono:'JetBrains Mono','SF Mono','Cascadia Code','Consolas','Courier New',monospace;
+    --crt:'VT323',var(--mono);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 80% -10%, #0d1c33 0%, transparent 60%),
+               radial-gradient(900px 600px at -10% 110%, #10122c 0%, transparent 55%),
+               var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.55;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  /* CRT scanline overlay */
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0 1px, transparent 1px 3px);
+    mix-blend-mode:multiply;opacity:.5;
+  }
+  #matrix{position:fixed;inset:0;z-index:0;opacity:.06;pointer-events:none}
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:22px 18px 80px}
+
+  a{color:var(--cyan)}
+  ::selection{background:var(--green);color:#04210b}
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    border:1px solid var(--line);border-radius:14px;
+    background:linear-gradient(180deg,rgba(20,40,66,.5),rgba(10,18,32,.4));
+    padding:16px 20px;margin-bottom:18px;
+    box-shadow:0 0 0 1px rgba(57,255,20,.04), 0 20px 50px -30px rgba(0,0,0,.9);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:230px}
+  .logo{
+    font-family:var(--crt);font-size:40px;line-height:.8;letter-spacing:1px;
+    color:var(--green);text-shadow:0 0 8px rgba(57,255,20,.8),0 0 22px rgba(57,255,20,.35);
+    position:relative;
+  }
+  .logo b{color:var(--cyan);text-shadow:0 0 10px rgba(34,211,238,.7)}
+  .glitch{animation:flick 5s infinite steps(60)}
+  @keyframes flick{0%,97%,100%{opacity:1}98%{opacity:.6}99%{opacity:.9}}
+  .tag{font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+  .hdr-meta{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .chip{
+    border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:11px;
+    color:var(--green-soft);background:rgba(57,255,20,.05);letter-spacing:1px;white-space:nowrap;
+  }
+  .chip b{color:var(--green)}
+
+  /* ---------- Progress rail ---------- */
+  .rail{
+    border:1px solid var(--line);border-radius:14px;background:var(--panel);
+    padding:14px 18px;margin-bottom:18px;
+  }
+  .rail-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+  .rail-title{font-size:12px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+  .pct{font-family:var(--crt);font-size:26px;color:var(--green);text-shadow:0 0 10px rgba(57,255,20,.5)}
+  .nodes{display:flex;gap:6px;flex-wrap:wrap}
+  .node{
+    flex:1 1 26px;min-width:26px;height:34px;border-radius:8px;border:1px solid var(--line);
+    background:#0a1322;color:var(--muted);font-size:11px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+    transition:transform .12s, box-shadow .2s, border-color .2s;position:relative;
+  }
+  .node small{font-size:9px;opacity:.7}
+  .node:hover{transform:translateY(-2px)}
+  .node.locked{opacity:.4;cursor:not-allowed}
+  .node.done{border-color:var(--green);color:var(--green);background:rgba(57,255,20,.08);box-shadow:0 0 12px -2px rgba(57,255,20,.5) inset}
+  .node.current{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 0 2px rgba(34,211,238,.25),0 0 16px -4px var(--cyan)}
+  .node.done::after{content:"✓";position:absolute;top:-7px;right:-4px;font-size:10px;color:var(--green);background:var(--bg);border-radius:50%;padding:0 2px}
+
+  /* ---------- Layout ---------- */
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start}
+  @media(max-width:880px){.grid{grid-template-columns:1fr}}
+  .panel{
+    border:1px solid var(--line);border-radius:14px;background:var(--panel);
+    box-shadow:0 18px 50px -40px rgba(0,0,0,.9);overflow:hidden;
+  }
+  .panel .head{
+    display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(34,211,238,.06),transparent);
+  }
+  .dot{width:11px;height:11px;border-radius:50%}
+  .dot.r{background:#ff5f56}.dot.y{background:#ffbd2e}.dot.g{background:#27c93f}
+  .head .ttl{margin-left:8px;font-size:12px;letter-spacing:1px;color:var(--muted)}
+  .body{padding:18px}
+
+  .eyebrow{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--cyan)}
+  .mission-no{font-family:var(--crt);font-size:30px;color:var(--green);line-height:1;margin:2px 0 6px;text-shadow:0 0 10px rgba(57,255,20,.4)}
+  h1.m-title{font-size:20px;margin:0 0 4px;color:#eafff2;letter-spacing:.3px}
+  .concept{display:inline-block;font-size:11px;color:var(--pink);border:1px solid rgba(255,94,219,.35);
+    background:rgba(255,94,219,.06);border-radius:999px;padding:2px 10px;margin-bottom:12px;letter-spacing:1px}
+  .brief{color:var(--text);margin:0 0 14px}
+  .brief .hl{color:var(--green-soft)}
+  .objective{
+    border-left:3px solid var(--cyan);background:rgba(34,211,238,.05);
+    padding:10px 14px;border-radius:0 8px 8px 0;margin-bottom:16px;font-size:13px;
+  }
+  .objective b{color:var(--cyan)}
+
+  /* ---------- Terminal ---------- */
+  .term{
+    background:#040810;border:1px solid #15314a;border-radius:10px;overflow:hidden;
+    box-shadow:0 0 24px -10px rgba(34,211,238,.4) inset;
+  }
+  .term-bar{display:flex;align-items:center;gap:7px;padding:8px 12px;background:#08101d;border-bottom:1px solid #122236}
+  .term-bar .ttl{margin-left:6px;font-size:11px;color:var(--muted)}
+  .term-body{padding:12px 14px;font-size:13px;min-height:70px;max-height:300px;overflow:auto}
+  .ln{white-space:pre-wrap;word-break:break-word;margin:0 0 2px}
+  .ln .pr{color:var(--green)}
+  .ln .pr .path{color:var(--cyan)}
+  .ln.out{color:var(--green-soft)}
+  .ln.ok{color:var(--green)}
+  .ln.err{color:var(--red)}
+  .ln.dim{color:var(--muted)}
+  .ln.note{color:var(--amber)}
+  .input-row{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #122236;background:#06101c}
+  .prompt{color:var(--green);white-space:nowrap;font-size:13px}
+  .prompt .path{color:var(--cyan)}
+  #cmd{
+    flex:1;background:transparent;border:none;outline:none;color:#eafff2;font-family:var(--mono);
+    font-size:13px;caret-color:var(--green);
+  }
+  #cmd::placeholder{color:#33506f}
+  .cursor{width:9px;height:16px;background:var(--green);display:inline-block;animation:blink 1s steps(2) infinite;box-shadow:0 0 8px var(--green)}
+  @keyframes blink{50%{opacity:0}}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  button{font-family:var(--mono);cursor:pointer;border-radius:9px;font-size:12px;letter-spacing:.5px;
+    padding:10px 16px;border:1px solid var(--line);background:#0c1626;color:var(--text);transition:.15s}
+  button:hover{border-color:var(--green);color:var(--green);box-shadow:0 0 14px -4px var(--green)}
+  button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  button.primary{background:rgba(57,255,20,.1);border-color:var(--green);color:var(--green)}
+  button.primary:hover{background:rgba(57,255,20,.2)}
+  button.ghost-btn{background:transparent}
+  button.amber:hover{border-color:var(--amber);color:var(--amber);box-shadow:0 0 14px -4px var(--amber)}
+  button.next{background:rgba(34,211,238,.12);border-color:var(--cyan);color:var(--cyan)}
+  button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;border-color:var(--line);color:var(--muted)}
+
+  /* ---------- Right column ---------- */
+  .breakdown{list-style:none;margin:0;padding:0}
+  .breakdown li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed #16263d}
+  .breakdown li:last-child{border-bottom:none}
+  .breakdown code{color:var(--green);background:rgba(57,255,20,.07);border:1px solid #1d3a2a;
+    border-radius:5px;padding:1px 7px;white-space:nowrap;font-size:12px;height:fit-content}
+  .breakdown span{color:var(--muted);font-size:12.5px}
+  .empty-note{color:var(--muted);font-size:12.5px;font-style:italic}
+
+  details.help{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#0a1322;overflow:hidden}
+  details.help summary{cursor:pointer;padding:11px 14px;font-size:12px;color:var(--amber);list-style:none;letter-spacing:.5px}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::before{content:"▸ ";color:var(--amber)}
+  details.help[open] summary::before{content:"▾ "}
+  details.help .help-body{padding:0 14px 14px;font-size:12.5px;color:var(--text)}
+  details.help .help-body p{margin:6px 0}
+  .pitfall{color:var(--red)}
+
+  /* ---------- Mascot ---------- */
+  .mascot-wrap{position:fixed;right:18px;bottom:18px;z-index:50;display:flex;align-items:flex-end;gap:10px;max-width:340px}
+  @media(max-width:600px){.mascot-wrap{right:8px;bottom:8px;max-width:78vw}}
+  .bubble{
+    background:#0c1a2c;border:1px solid var(--cyan);border-radius:12px 12px 2px 12px;
+    padding:9px 12px;font-size:12px;color:var(--green-soft);max-width:240px;
+    box-shadow:0 0 22px -8px rgba(34,211,238,.6);position:relative;opacity:0;transform:translateY(8px);
+    transition:.25s;
+  }
+  .bubble.show{opacity:1;transform:translateY(0)}
+  .ghost{
+    width:58px;height:58px;flex:none;cursor:pointer;filter:drop-shadow(0 0 8px rgba(57,255,20,.5));
+    transition:transform .2s;
+  }
+  .ghost:hover{transform:translateY(-4px) rotate(-4deg)}
+  .ghost .eye{animation:look 6s infinite}
+  @keyframes look{0%,90%,100%{transform:translateX(0)}45%,55%{transform:translateX(2px)}}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  .ghost{animation:float 4s ease-in-out infinite}
+
+  /* ---------- Certificate panel ---------- */
+  .footerbar{
+    margin-top:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px;
+  }
+  .footerbar h3{margin:0 0 4px;font-size:14px;color:#eafff2;letter-spacing:.5px}
+  .footerbar .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+  .fields{display:flex;gap:12px;flex-wrap:wrap}
+  .field{flex:1 1 200px;min-width:180px}
+  .field label{display:block;font-size:11px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:5px}
+  .field input{width:100%;background:#0a1322;border:1px solid var(--line);border-radius:8px;color:#eafff2;
+    font-family:var(--mono);font-size:13px;padding:9px 11px;outline:none}
+  .field input:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(34,211,238,.15)}
+  .cert-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  .lock-note{font-size:11.5px;color:var(--amber)}
+
+  /* ---------- Toast ---------- */
+  #toast-area{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .toast{
+    background:#0c1a10;border:1px solid var(--green);color:var(--green);border-radius:10px;
+    padding:10px 18px;font-size:13px;letter-spacing:.5px;box-shadow:0 0 26px -6px rgba(57,255,20,.6);
+    transform:translateY(-12px);opacity:0;transition:.3s;
+  }
+  .toast.show{transform:translateY(0);opacity:1}
+  .toast b{color:#eafff2}
+
+  .credits{text-align:center;color:var(--muted);font-size:11px;margin-top:26px;letter-spacing:1px}
+  .devcard{margin:16px auto 0;max-width:640px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    border:1px solid var(--line);border-radius:14px;padding:14px 18px;
+    background:linear-gradient(180deg,rgba(34,211,238,.06),rgba(10,18,32,.5));
+    box-shadow:0 0 0 1px rgba(57,255,20,.04)}
+  .dev-by{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted)}
+  .dev-name{font-family:var(--crt);font-size:24px;color:var(--green);line-height:1.05;text-shadow:0 0 10px rgba(57,255,20,.35)}
+  .dev-name span{color:var(--muted);font-family:var(--mono);font-size:12px}
+  .dev-name b{color:var(--cyan);text-shadow:0 0 10px rgba(34,211,238,.5)}
+  .dev-links{display:flex;gap:8px;flex-wrap:wrap}
+  .dev-link{font-size:11.5px;text-decoration:none;color:var(--green-soft);border:1px solid var(--line);
+    border-radius:999px;padding:6px 12px;background:#0a1322;transition:.15s;white-space:nowrap}
+  .dev-link:hover{border-color:var(--green);color:var(--green);box-shadow:0 0 12px -4px var(--green)}
+  @media(max-width:520px){.devcard{justify-content:center;text-align:center}.dev-left{width:100%}}
+  .credits a{color:var(--cyan)}
+  kbd{background:#0a1322;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:1px 6px;font-size:11px;color:var(--green-soft)}
+
+  /* ---------- Boot / name gate ---------- */
+  .chip#snd-toggle,.chip#key-toggle{cursor:pointer;user-select:none}
+  .chip.muted{color:var(--muted);opacity:.7;background:transparent}
+  .audio-bar{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:3px 8px 3px 4px;background:rgba(10,18,32,.6)}
+  .audio-bar .chip{border:none;background:transparent;padding:4px 6px}
+  .chip.streak{color:var(--amber);border-color:rgba(255,209,102,.3);background:rgba(255,209,102,.05);transition:transform .15s,box-shadow .2s}
+  .chip.streak b{color:var(--amber)}
+  .chip.streak.hot{box-shadow:0 0 14px -2px var(--amber);transform:scale(1.06)}
+  input#vol{-webkit-appearance:none;appearance:none;width:78px;height:4px;border-radius:999px;
+    background:linear-gradient(90deg,var(--green),var(--cyan));outline:none;cursor:pointer}
+  input#vol::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+    background:var(--green);border:1px solid #0a1322;box-shadow:0 0 8px var(--green);cursor:pointer}
+  input#vol::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--green);border:1px solid #0a1322;box-shadow:0 0 8px var(--green);cursor:pointer}
+  @media(max-width:560px){input#vol{width:54px}}
+  .boot-overlay{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(900px 600px at 50% 28%, #0b1c33 0%, #04070d 72%);}
+  .boot-overlay.show{display:flex}
+  .boot-overlay::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);}
+  .boot-card{position:relative;z-index:1;width:min(520px,92vw);border:1px solid var(--green);border-radius:16px;
+    background:linear-gradient(180deg,rgba(13,28,51,.94),rgba(5,10,18,.96));
+    box-shadow:0 0 44px -10px rgba(57,255,20,.5),0 30px 80px -40px #000;padding:30px 28px;text-align:center}
+  .boot-card.shake{animation:shake .42s}
+  @keyframes shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+  .boot-logo{font-family:var(--crt);font-size:46px;color:var(--green);line-height:.9;
+    text-shadow:0 0 10px rgba(57,255,20,.8),0 0 26px rgba(57,255,20,.4);letter-spacing:1px}
+  .boot-logo b{color:var(--cyan);text-shadow:0 0 12px rgba(34,211,238,.7)}
+  .boot-sub-tag{font-size:11px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-top:4px}
+  .boot-welcome{font-family:var(--crt);font-size:24px;color:var(--cyan);margin:22px 0 6px;letter-spacing:1px;
+    text-shadow:0 0 10px rgba(34,211,238,.4)}
+  #boot-sub{font-size:12px;color:var(--green-soft);min-height:30px;margin:0 0 14px}
+  .boot-input-wrap{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;
+    background:#040810;padding:12px 14px;margin-bottom:16px;box-shadow:0 0 20px -8px rgba(34,211,238,.5) inset}
+  .boot-input-wrap .pr{color:var(--green);white-space:nowrap;font-size:14px}
+  #boot-name{flex:1;background:transparent;border:none;outline:none;color:#eafff2;font-family:var(--mono);font-size:15px;caret-color:var(--green)}
+  #boot-name::placeholder{color:#33506f}
+  #boot-start{width:100%;background:rgba(57,255,20,.12);border:1px solid var(--green);color:var(--green);cursor:pointer;
+    font-family:var(--crt);font-size:22px;letter-spacing:3px;padding:12px;border-radius:10px;transition:.15s}
+  #boot-start:hover{background:rgba(57,255,20,.22);box-shadow:0 0 22px -6px var(--green)}
+  .boot-foot{font-size:10.5px;color:var(--muted);margin-top:14px;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div id="toast-area"></div>
+
+<!-- BOOT / NAME GATE -->
+<div class="boot-overlay" id="boot">
+  <div class="boot-card">
+    <div class="boot-logo glitch">&gt;_<b>BANDIT</b></div>
+    <div class="boot-sub-tag">bootcamp · overthewire trainer</div>
+    <div class="boot-welcome" id="boot-welcome">ENTER YOUR CALLSIGN</div>
+    <p id="boot-sub">this name powers your mission feedback — make it yours.</p>
+    <div class="boot-input-wrap">
+      <span class="pr">login&nbsp;as:</span>
+      <input id="boot-name" maxlength="40" autocomplete="off" spellcheck="false" placeholder="your name…">
+      <span class="cursor"></span>
+    </div>
+    <button id="boot-start">▶ INITIALIZE</button>
+    <div class="boot-foot">🔊 sound on · progress saves to this device · press ENTER to deploy</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- HEADER -->
+  <header>
+    <div class="brand">
+      <div class="logo glitch">&gt;_<b>BANDIT</b></div>
+      <div>
+        <div style="font-family:var(--crt);font-size:22px;color:var(--text);line-height:1">BOOTCAMP</div>
+        <div class="tag">overthewire trainer · lv 0–12</div>
+      </div>
+    </div>
+    <div class="hdr-meta">
+      <span class="chip">cleared&nbsp;<b id="hdr-done">0</b>/13</span>
+      <span class="chip">rank&nbsp;<b id="hdr-rank">script kiddie</b></span>
+      <span class="chip streak" id="hdr-streak" title="Consecutive first-try solves">🔥 streak&nbsp;<b id="streak-num">0</b></span>
+      <span class="chip" id="hdr-save">● autosave on</span>
+      <span class="audio-bar">
+        <span class="chip" id="snd-toggle" title="Toggle sound">🔊 sound</span>
+        <input id="vol" type="range" min="0" max="100" value="55" title="Volume" aria-label="Volume">
+        <span class="chip" id="key-toggle" title="Typing sounds (off by default)">⌨ keys&nbsp;off</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- PROGRESS RAIL -->
+  <div class="rail">
+    <div class="rail-top">
+      <div class="rail-title">infiltration progress</div>
+      <div class="pct"><span id="pct-num">0</span>%</div>
+    </div>
+    <div class="nodes" id="nodes"></div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+    <!-- LEFT: mission + terminal -->
+    <div class="panel">
+      <div class="head">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="ttl">mission_brief.md</span>
+      </div>
+      <div class="body">
+        <div class="eyebrow">level <span id="lvl-eyebrow">0</span> · objective</div>
+        <div class="mission-no" id="mission-no">BANDIT 0</div>
+        <h1 class="m-title" id="m-title">First Contact</h1>
+        <span class="concept" id="concept">ssh</span>
+        <p class="brief" id="brief"></p>
+        <div class="objective" id="objective"></div>
+
+        <!-- terminal -->
+        <div class="term">
+          <div class="term-bar">
+            <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+            <span class="ttl" id="term-title">git bash / powershell</span>
+          </div>
+          <div class="term-body" id="term-body"></div>
+          <div class="input-row">
+            <span class="prompt" id="prompt">student@windows:~$</span>
+            <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="type your command and hit Enter…">
+            <span class="cursor"></span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="btn-run">▶ Run command</button>
+          <button class="amber" id="btn-hint">💡 Hint</button>
+          <button class="ghost-btn" id="btn-solution">👁 Reveal solution</button>
+          <button class="next" id="btn-next" disabled>Next level →</button>
+        </div>
+
+        <details class="help">
+          <summary>Stuck? Open the field manual</summary>
+          <div class="help-body" id="help-body"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- RIGHT: command notes -->
+    <div class="panel">
+      <div class="head">
+        <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+        <span class="ttl">notes · what the command does</span>
+      </div>
+      <div class="body">
+        <div class="eyebrow" style="margin-bottom:10px">anatomy of the command</div>
+        <ul class="breakdown" id="breakdown"></ul>
+        <div style="margin-top:16px" class="eyebrow">concept unlocked</div>
+        <p class="brief" id="teaches" style="margin-top:8px"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CERTIFICATE -->
+  <div class="footerbar">
+    <h3>📜 Completion certificate</h3>
+    <div class="sub">Clear all 13 missions, fill in your details, and export a PDF report to send to your supervisor.</div>
+    <div class="fields">
+      <div class="field">
+        <label for="student">Your name</label>
+        <input id="student" placeholder="e.g. Ada Lovelace">
+      </div>
+      <div class="field">
+        <label for="supervisor">Supervisor name</label>
+        <input id="supervisor" placeholder="e.g. Grace Hopper">
+      </div>
+      <div class="field">
+        <label for="cohort">Cohort / class (optional)</label>
+        <input id="cohort" placeholder="e.g. CyberSec 2026-A">
+      </div>
+    </div>
+    <div class="cert-actions">
+      <button class="primary" id="btn-pdf">⬇ Download PDF certificate</button>
+      <button id="btn-reset">↺ Reset progress</button>
+      <span class="lock-note" id="cert-lock">Locked — finish all 13 missions to unlock.</span>
+    </div>
+  </div>
+
+  <div class="credits">
+    A study companion for the <a href="https://overthewire.org/wargames/bandit/" target="_blank" rel="noopener">OverTheWire Bandit</a> wargame.
+    Run the real commands on the real server — this trainer checks your technique, not your luck. Stay curious. 👾
+  </div>
+
+  <div class="devcard">
+    <div class="dev-left">
+      <div class="dev-by">built by</div>
+      <div class="dev-name">Mahmud Shuaib <span>aka</span> <b>tekkmood</b></div>
+    </div>
+    <div class="dev-links">
+      <a class="dev-link" href="https://github.com/mahmusfifi" target="_blank" rel="noopener">⌥ GitHub</a>
+      <a class="dev-link" href="https://mahmusart.github.io/portfolio/" target="_blank" rel="noopener">◎ Portfolio</a>
+      <a class="dev-link" href="mailto:101touchapps@gmail.com">✉ Email</a>
+      <a class="dev-link" href="tel:+2347038341912">☎ +234 703 834 1912</a>
+    </div>
+  </div>
+</div>
+
+<!-- MASCOT -->
+<div class="mascot-wrap">
+  <div class="bubble" id="bubble">boot sequence complete. let's get you into bandit0 👾</div>
+  <svg class="ghost" id="ghost" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Bit the ghost">
+    <path d="M10 34c0-12 9.8-22 22-22s22 10 22 22v18l-6-4-5 4-5-4-6 4-5-4-6 4-5-4z" fill="#0c1a2c" stroke="#39ff14" stroke-width="2.5"/>
+    <g class="eye"><circle cx="25" cy="32" r="4.2" fill="#39ff14"/><circle cx="40" cy="32" r="4.2" fill="#39ff14"/></g>
+    <rect x="20" y="22" width="24" height="6" rx="3" fill="#22d3ee" opacity="0.85"/>
+    <path d="M28 44c2 2.4 6 2.4 8 0" stroke="#7dffb0" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+</div>
+
+<script>
+/* =========================================================
+   BANDIT BOOTCAMP — interactive OverTheWire trainer
+   Single-file, no backend. Progress saved locally.
+   ========================================================= */
+
+const HOST = "bandit.labs.overthewire.org";
+const PORT = "2220";
+
+/* sample (fake) outputs so students learn the *shape* of a result.
+   real passwords on the live server will differ — always labelled. */
+const fakePw = ["NH2SXQwcBdpmTEzi3bvBHMM9H66vVXjL","rRGizSaX8Mk1RTb1CNQoXTcYZWU6lgzi",
+  "aBZ0W5EmUfAf7kHTQeOwd8bauFJ2lAiG","2EW7BBsr6aMMoJ2HjW067dm8EgX26xNe",
+  "lrIWWI6bB37kxfiCQZqUdOIYfr6eEeqR","P4L4vucdmLnm8I7Vl7jG1ApGSfjYKqJU",
+  "z7WtoNQU2XfjmMtWA8u5rN4vzqu4v99S","TESKZC0XvTetK0S9xNwm25STk5iWrBvP",
+  "EN632PlfYiZbn3PhVK3XOGSlNInNE00t","G7w8LIi6J3kTb8A7j9LgrywtEUlyyp6s",
+  "6zPeziLdR2RKNdNYFNb6nVCKzphlXHBM","JQttfApK4SeyHwDlI9SXGR50qclOAil1"];
+
+/* ---------- mission data (levels 0..12) ---------- */
+/* Lesson 0 = connect. Lesson N (>=1) is solved while logged in as bandit(N-1),
+   and reveals the password for banditN. Completing lesson 12 => you reach bandit12. */
+const LEVELS = [
+  {
+    id:0, title:"First Contact", concept:"ssh",
+    prompt:`student@windows MINGW64 ~$`, termTitle:"git bash / powershell",
+    brief:`Bandit lives on a remote server. Your only door in is <span class="hl">SSH</span> — an encrypted remote shell. On Windows you can use <span class="hl">Git Bash</span> or <span class="hl">PowerShell</span> (both ship the <span class="hl">ssh</span> client); on macOS/Linux just use the Terminal.`,
+    objective:`Connect as user <b>bandit0</b> to <b>${HOST}</b> on port <b>${PORT}</b>. The starting password is literally <b>bandit0</b> (OverTheWire gives you this one for free).`,
+    solution:`ssh bandit0@${HOST} -p ${PORT}`,
+    sample:[`The authenticity of host '...' can't be established.`,`Are you sure you want to continue connecting (yes/no)? yes`,`bandit0@${HOST}'s password:  (type: bandit0 — it stays hidden!)`,`        Welcome to OverTheWire!`,`bandit0@bandit:~$`],
+    breakdown:[["ssh","Secure Shell — opens an encrypted terminal on a remote machine"],["bandit0@","the username you log in as, then @, then the server"],[HOST,"the hostname of the Bandit game server"],["-p "+PORT,"connect on port "+PORT+" instead of the default port 22"]],
+    teaches:`SSH is the backbone of remote administration. <span class="hl">user@host</span> + a port is the universal recipe for reaching any box. The password is invisible while typing — that's normal, keep going.`,
+    hints:["You need the ssh client, the target user (bandit0), the host, and a non-default port flag.","Pattern: ssh USER@HOST -p PORT — the flag is a lowercase -p with the port number 2220."],
+    help:`<p><b>Where do I type this?</b> Open <b>Git Bash</b> or <b>PowerShell</b> on Windows, or <b>Terminal</b> on Mac/Linux — not inside a browser.</p><p><span class="pitfall">Pitfall:</span> using <code>-P</code> (capital) is for scp. SSH uses lowercase <code>-p</code>.</p><p>When asked to confirm the fingerprint the first time, type <code>yes</code>. The password won't show as you type — that's a security feature, not a frozen keyboard.</p>`,
+    validate:c=>/\bssh\b/i.test(c)&&/bandit0@bandit\.labs\.overthewire\.org/i.test(c)&&/\b2220\b/.test(c)
+  },
+  {
+    id:1, title:"Read the readme", concept:"cat",
+    brief:`You're in as <span class="hl">bandit0</span>. The password for the next level is sitting in a plain text file called <span class="hl">readme</span> in your home directory.`,
+    objective:`List your files, then print the contents of <b>readme</b> to find bandit1's password.`,
+    solution:`cat readme`,
+    sample:[`$ ls`,`readme`,`$ cat readme`,`SAMPLE-PW (real one differs): ${fakePw[0]}`],
+    breakdown:[["ls","list files in the current directory so you can see what's there"],["cat","conCATenate & print a file's contents to the screen"],["readme","the file holding the next password"]],
+    teaches:`<span class="hl">ls</span> to look around, <span class="hl">cat</span> to read. These two are 80% of early Bandit. Always <code>ls</code> first to learn the lay of the land.`,
+    hints:["First run ls to confirm the filename, then read it.","The command to print a file is three letters: cat <filename>."],
+    help:`<p>Copy the password it prints. Then become bandit1: <code>ssh bandit1@${HOST} -p ${PORT}</code> and paste that password.</p><p><span class="pitfall">Pitfall:</span> the password is case-sensitive and has no spaces — copy it exactly.</p>`,
+    validate:c=>/\bcat\b/i.test(c)&&/readme/i.test(c)
+  },
+  {
+    id:2, title:"The dash that bites", concept:"cat ./-",
+    prompt:`bandit1@bandit:~$`,
+    brief:`Now you're <span class="hl">bandit1</span>. The password is in a file named with a single dash: <span class="hl">-</span>. A lone dash means "standard input" to most tools, so <code>cat -</code> just hangs waiting for you to type.`,
+    objective:`Read the file literally named <b>-</b> without it being mistaken for an option/stdin.`,
+    solution:`cat ./-`,
+    sample:[`$ ls`,`-`,`$ cat ./-`,`SAMPLE-PW (real one differs): ${fakePw[1]}`],
+    breakdown:[["cat","print a file"],["./-","the file '-' in the current folder; the leading ./ forces a real path so cat won't read stdin"]],
+    teaches:`Prefix tricky filenames with <span class="hl">./</span> (current directory). It turns an ambiguous argument into an explicit path. Same trick rescues files that start with a dash.`,
+    hints:["cat - waits forever because - means standard input. Give it a real path instead.","Put ./ in front of the dash: cat ./-"],
+    help:`<p>Other valid forms: <code>cat &lt; -</code> or <code>cat /home/bandit1/-</code>.</p><p><span class="pitfall">Pitfall:</span> if your terminal hangs after <code>cat -</code>, press <kbd>Ctrl</kbd>+<kbd>C</kbd> to escape, then try the ./ version.</p>`,
+    validate:c=>/\bcat\b/i.test(c)&&(/\.\/-/.test(c)||/<\s*-/.test(c)||/\/home\/bandit1\/-/.test(c))
+  },
+  {
+    id:3, title:"Mind the spaces", concept:"quoting",
+    prompt:`bandit2@bandit:~$`,
+    brief:`As <span class="hl">bandit2</span>, the password lives in a file called <span class="hl">spaces in this filename</span>. The shell splits on spaces, so you must quote or escape them.`,
+    objective:`Read the file whose name contains spaces.`,
+    solution:`cat "spaces in this filename"`,
+    sample:[`$ ls`,`spaces in this filename`,`$ cat "spaces in this filename"`,`SAMPLE-PW (real one differs): ${fakePw[2]}`],
+    breakdown:[["cat","print a file"],['"spaces in this filename"',"quotes keep the whole name as ONE argument despite the spaces"]],
+    teaches:`The shell treats spaces as argument separators. Wrap names in <span class="hl">"double quotes"</span> or escape each space with a <span class="hl">\\</span> backslash to keep them together.`,
+    hints:["Without quotes the shell thinks you passed 4 separate files. Wrap the whole name.","Try cat \"spaces in this filename\" — or use Tab to auto-complete and it escapes for you."],
+    help:`<p>Escape form also works: <code>cat spaces\\ in\\ this\\ filename</code>.</p><p><b>Pro tip:</b> press <kbd>Tab</kbd> after typing <code>cat sp</code> — autocomplete inserts the escapes automatically.</p>`,
+    validate:c=>{const x=c.replace(/["'\\]/g,'');return /\bcat\b/i.test(c)&&/spaces in this filename/i.test(x);}
+  },
+  {
+    id:4, title:"Hidden in plain sight", concept:"ls -a",
+    prompt:`bandit3@bandit:~$`,
+    brief:`<span class="hl">bandit3</span> hides the password in a <span class="hl">dot-file</span> (name starts with a period) inside the <span class="hl">inhere</span> directory. Dot-files don't show in a normal listing.`,
+    objective:`Enter <b>inhere</b>, reveal hidden files, and read the dot-file.`,
+    solution:`cat inhere/...Hiding-From-You`,
+    sample:[`$ cd inhere`,`$ ls -la`,`-rw-r----- 1 bandit4 bandit3 33 ...Hiding-From-You`,`$ cat ...Hiding-From-You`,`SAMPLE-PW (real one differs): ${fakePw[3]}`],
+    breakdown:[["cd inhere","change into the inhere directory"],["ls -la","list ALL files (-a) in long form (-l), including hidden dot-files"],["cat ...Hiding-From-You","read the hidden file (its name really does start with dots)"]],
+    teaches:`Anything starting with <span class="hl">.</span> is hidden from plain <code>ls</code>. Add <span class="hl">-a</span> (all) to expose configs, secrets, and history files — a classic recon move.`,
+    hints:["A normal ls won't show it. Add the -a flag to reveal hidden files inside inhere.","The file is named ...Hiding-From-You — read it with cat (mind the leading dots)."],
+    help:`<p>Steps: <code>cd inhere</code> → <code>ls -la</code> → <code>cat ...Hiding-From-You</code>.</p><p><span class="pitfall">Pitfall:</span> the name starts with three dots; that's fine for cat. Use Tab-complete to avoid typos.</p>`,
+    validate:c=>(/\bls\b/i.test(c)&&/-l?a/i.test(c)&&/inhere/i.test(c))||(/\bcat\b/i.test(c)&&/(hiding-from-you|inhere\/\.\.\.)/i.test(c))
+  },
+  {
+    id:5, title:"Pick the readable one", concept:"file",
+    prompt:`bandit4@bandit:~$`,
+    brief:`<span class="hl">bandit4</span>'s inhere folder has ten files: <span class="hl">-file00</span> … <span class="hl">-file09</span>. Only one holds human-readable text; the rest are binary junk.`,
+    objective:`Use <b>file</b> to identify which one is ASCII text, then read it.`,
+    solution:`file ./-file*`,
+    sample:[`$ cd inhere`,`$ file ./-file*`,`./-file00: data`,`./-file07: ASCII text   ← the readable one`,`$ cat ./-file07`,`SAMPLE-PW (real one differs): ${fakePw[4]}`],
+    breakdown:[["file","reports a file's TYPE by inspecting its contents (not its name)"],["./-file*","glob that expands to every -fileNN; ./ protects the dash-leading names"]],
+    teaches:`Never trust extensions — use <span class="hl">file</span> to ask the OS what something actually is. The one tagged <span class="hl">ASCII text</span> is your target; the rest say "data".`,
+    hints:["Don't open all ten by hand. Ask the OS their types with the file command.","Run file ./-file* then cat whichever says 'ASCII text'."],
+    help:`<p>The <code>./</code> matters because the names begin with <code>-</code>, which file would otherwise treat as an option.</p><p>After spotting the readable one (often ./-file07, but verify), read it with <code>cat ./-file07</code>.</p>`,
+    validate:c=>(/\bfile\b/i.test(c)&&/-file/i.test(c))||(/\bcat\b/i.test(c)&&/-file\d/i.test(c))
+  },
+  {
+    id:6, title:"Find by fingerprint", concept:"find -size",
+    prompt:`bandit5@bandit:~$`,
+    brief:`<span class="hl">bandit5</span> buries the password somewhere under inhere. You know three traits: human-readable, exactly <span class="hl">1033 bytes</span>, and <span class="hl">not executable</span>.`,
+    objective:`Use <b>find</b> with size + permission filters to locate the one matching file.`,
+    solution:`find . -type f -size 1033c ! -executable`,
+    sample:[`$ cd inhere`,`$ find . -type f -size 1033c ! -executable`,`./maybehere07/.file2`,`$ cat ./maybehere07/.file2`,`SAMPLE-PW (real one differs): ${fakePw[5]}`],
+    breakdown:[["find .","search recursively starting from the current directory"],["-type f","match regular files only (not directories)"],["-size 1033c","exactly 1033 bytes — the 'c' means bytes/characters"],["! -executable","negate: exclude executable files"]],
+    teaches:`<span class="hl">find</span> filters by metadata: size, type, permissions, owner, time. Stacking conditions narrows a haystack to a single needle. The <span class="hl">c</span> suffix on -size means bytes.`,
+    hints:["Combine filters: type is a file, size is 1033 bytes (suffix c), and it must NOT be executable.","find . -type f -size 1033c ! -executable — then cat the path it prints."],
+    help:`<p>Size units in find: <code>c</code>=bytes, <code>k</code>=kilobytes. So 1033 bytes is <code>1033c</code>.</p><p><span class="pitfall">Pitfall:</span> forgetting <code>-type f</code> can match directories; <code>! -executable</code> drops the binaries.</p>`,
+    validate:c=>/\bfind\b/i.test(c)&&/1033c/i.test(c)
+  },
+  {
+    id:7, title:"Whole-system manhunt", concept:"find -user",
+    prompt:`bandit6@bandit:~$`,
+    brief:`<span class="hl">bandit6</span> scatters the password <em>somewhere on the entire server</em>. Clues: owned by user <span class="hl">bandit7</span>, group <span class="hl">bandit6</span>, and <span class="hl">33 bytes</span>.`,
+    objective:`Search from root <b>/</b> by owner, group, and size — and silence the permission-denied noise.`,
+    solution:`find / -type f -user bandit7 -group bandit6 -size 33c 2>/dev/null`,
+    sample:[`$ find / -type f -user bandit7 -group bandit6 -size 33c 2>/dev/null`,`/var/lib/dpkg/info/bandit7.password`,`$ cat /var/lib/dpkg/info/bandit7.password`,`SAMPLE-PW (real one differs): ${fakePw[6]}`],
+    breakdown:[["find /","search the whole filesystem from the root"],["-user bandit7","owned by user bandit7"],["-group bandit6","owned by group bandit6"],["-size 33c","exactly 33 bytes"],["2>/dev/null","throw away stderr (the flood of 'Permission denied' lines)"]],
+    teaches:`Ownership is searchable too: <span class="hl">-user</span> and <span class="hl">-group</span>. And <span class="hl">2>/dev/null</span> redirects error output to the void so real results aren't buried.`,
+    hints:["Search from / and filter by -user, -group and -size 33c.","Add 2>/dev/null at the end to hide the Permission denied spam."],
+    help:`<p><code>2&gt;/dev/null</code> means "send file-descriptor 2 (stderr) to nowhere". <code>/dev/null</code> is the system's trash can.</p><p>Then read the single path it prints with <code>cat</code>.</p>`,
+    validate:c=>/\bfind\b/i.test(c)&&/bandit7/i.test(c)&&/33c/i.test(c)
+  },
+  {
+    id:8, title:"Needle by keyword", concept:"grep",
+    prompt:`bandit7@bandit:~$`,
+    brief:`<span class="hl">bandit7</span> hands you a big <span class="hl">data.txt</span>. The password sits on the same line as the word <span class="hl">millionth</span>.`,
+    objective:`Search the file for the line containing <b>millionth</b>.`,
+    solution:`grep millionth data.txt`,
+    sample:[`$ grep millionth data.txt`,`millionth\t SAMPLE-PW (real differs): ${fakePw[7]}`],
+    breakdown:[["grep","search text for lines matching a pattern"],["millionth","the keyword to match"],["data.txt","the file to scan"]],
+    teaches:`<span class="hl">grep</span> is your text radar — it prints only the lines that match. Essential for sifting logs and dumps for a known marker.`,
+    hints:["You know a word that's on the right line. Use grep to filter for it.","grep WORD FILE → grep millionth data.txt"],
+    help:`<p>The password is the token next to <code>millionth</code> on that line.</p><p><b>Handy:</b> <code>grep -i</code> ignores case, <code>grep -n</code> shows line numbers — not needed here but good to know.</p>`,
+    validate:c=>/\bgrep\b/i.test(c)&&/millionth/i.test(c)
+  },
+  {
+    id:9, title:"The lonely line", concept:"sort | uniq -u",
+    prompt:`bandit8@bandit:~$`,
+    brief:`<span class="hl">bandit8</span>'s data.txt is full of repeated lines. The password is the <span class="hl">only line that appears exactly once</span>.`,
+    objective:`Find the single unique line. <b>uniq</b> needs its input sorted first.`,
+    solution:`sort data.txt | uniq -u`,
+    sample:[`$ sort data.txt | uniq -u`,`SAMPLE-PW (real one differs): ${fakePw[8]}`],
+    breakdown:[["sort data.txt","order the lines so identical ones sit next to each other"],["|","pipe: feed sort's output into the next command"],["uniq -u","print only lines that are UNIQUE (appear once)"]],
+    teaches:`The <span class="hl">pipe |</span> chains commands into a pipeline. <span class="hl">uniq</span> only collapses <em>adjacent</em> duplicates, which is why you <span class="hl">sort</span> first. <code>-u</code> keeps the truly singular line.`,
+    hints:["uniq only works on adjacent duplicates — so sort the file first, then pipe to uniq.","sort data.txt | uniq -u  (the -u flag prints only non-repeated lines)"],
+    help:`<p><code>|</code> sends the left command's output straight into the right command. This is the heart of Unix tooling.</p><p><span class="pitfall">Pitfall:</span> <code>uniq</code> alone won't work without <code>sort</code> first.</p>`,
+    validate:c=>/\bsort\b/i.test(c)&&/\buniq\b/i.test(c)&&/-u\b/.test(c)
+  },
+  {
+    id:10, title:"Strings in the static", concept:"strings",
+    prompt:`bandit9@bandit:~$`,
+    brief:`<span class="hl">bandit9</span>'s data.txt is mostly binary noise. A few readable strings hide inside, and the password is one of them — preceded by several <span class="hl">=</span> signs.`,
+    objective:`Extract readable text from the binary, then filter for the <b>=</b> markers.`,
+    solution:`strings data.txt | grep ==`,
+    sample:[`$ strings data.txt | grep ==`,`========== SAMPLE-PW (real differs): ${fakePw[9]}`],
+    breakdown:[["strings","pull out runs of printable characters from a binary file"],["|","pipe the readable lines onward"],["grep ==","keep only lines containing the == markers"]],
+    teaches:`<span class="hl">strings</span> rescues human-readable text from binaries — a staple of malware analysis and forensics. Pair it with <span class="hl">grep</span> to home in on a marker.`,
+    hints:["The file is binary. Use strings to extract readable text first.","strings data.txt | grep =  — the password follows a run of equals signs."],
+    help:`<p>Without <code>strings</code>, <code>cat</code> spews unreadable bytes. <code>strings</code> filters to printable sequences.</p><p>Any of <code>grep =</code>, <code>grep ==</code> works to spot the marker line.</p>`,
+    validate:c=>/\bstrings\b/i.test(c)&&/data\.txt/i.test(c)
+  },
+  {
+    id:11, title:"Decode the base", concept:"base64 -d",
+    prompt:`bandit10@bandit:~$`,
+    brief:`<span class="hl">bandit10</span>'s data.txt is <span class="hl">Base64-encoded</span> — looks like gibberish ending in <code>=</code> padding. Decode it to reveal the password.`,
+    objective:`Base64-decode the file.`,
+    solution:`base64 -d data.txt`,
+    sample:[`$ base64 -d data.txt`,`The password is SAMPLE-PW (real differs): ${fakePw[10]}`],
+    breakdown:[["base64","the Base64 encode/decode tool"],["-d","decode mode (without it, base64 ENcodes instead)"],["data.txt","the encoded input file"]],
+    teaches:`<span class="hl">Base64</span> isn't encryption — it's reversible encoding (binary-safe text). The trailing <code>=</code> padding is a dead giveaway. <span class="hl">-d</span> reverses it instantly.`,
+    hints:["The trailing = signs hint at Base64. Decode it.","base64 -d data.txt  (or: cat data.txt | base64 -d)"],
+    help:`<p>Both work: <code>base64 -d data.txt</code> or <code>cat data.txt | base64 -d</code>.</p><p><b>Note:</b> Base64 is encoding, not security — it hides nothing from anyone who decodes it.</p>`,
+    validate:c=>/base64/i.test(c)&&/-d\b/i.test(c)
+  },
+  {
+    id:12, title:"Spin the wheel (ROT13)", concept:"tr",
+    prompt:`bandit11@bandit:~$`,
+    brief:`<span class="hl">bandit11</span>'s data.txt is scrambled with <span class="hl">ROT13</span> — every letter rotated 13 places. Rotate it back to read the password and finish your climb to <span class="hl">bandit12</span>.`,
+    objective:`Translate the alphabet by 13 using <b>tr</b>.`,
+    solution:`cat data.txt | tr 'A-Za-z' 'N-ZA-Mn-za-m'`,
+    sample:[`$ cat data.txt | tr 'A-Za-z' 'N-ZA-Mn-za-m'`,`The password is SAMPLE-PW (real differs): ${fakePw[11]}`,``,`🎉 You are now bandit12. Curriculum complete!`],
+    breakdown:[["cat data.txt","stream the scrambled text"],["|","pipe it into tr"],["tr 'A-Za-z'","the SET to translate FROM: all upper + lower letters"],["'N-ZA-Mn-za-m'","the SET to translate TO: each letter shifted by 13 (ROT13)"]],
+    teaches:`<span class="hl">tr</span> translates character sets position-by-position. ROT13 maps A→N…M→Z and N→A…Z→M for both cases — a self-inverse cipher (run it twice and you're back). Beautifully simple, trivially broken.`,
+    hints:["ROT13 shifts each letter 13 places. Use tr to map the alphabet onto its rotated self.","cat data.txt | tr 'A-Za-z' 'N-ZA-Mn-za-m'  — note both cases in each set."],
+    help:`<p>The two sets must line up: uppercase rotated, then lowercase rotated. Quotes keep the ranges intact.</p><p>Because ROT13 is its own inverse, the same command both scrambles and unscrambles.</p><p><b>This is the final mission</b> — clearing it puts you in bandit12 and completes the trainer. 🏁</p>`,
+    validate:c=>{const x=c.toLowerCase().replace(/[\[\]"']/g,'');return /\btr\b/.test(x)&&/a-za-z/.test(x)&&/n-za-mn-za-m/.test(x);}
+  }
+];
+
+const RANKS=[[0,"script kiddie"],[2,"shell apprentice"],[4,"path walker"],[6,"file whisperer"],[8,"pipe plumber"],[10,"byte bender"],[12,"crypto cracker"],[13,"BANDIT GRADUATE"]];
+
+/* ---------- state ---------- */
+const STORE="banditBootcamp_v1";
+let state={current:0,completed:[],commands:{},times:{},student:"",supervisor:"",cohort:"",startedAt:Date.now(),volume:55,typeTicks:false,bestStreak:0};
+let canSave=true;
+let hintIdx=0;
+let combo=0;
+let levelClean=true;
+
+function save(){ if(!canSave)return; try{localStorage.setItem(STORE,JSON.stringify(state));}catch(e){canSave=false;document.getElementById("hdr-save").textContent="● session only";} }
+function load(){ try{const r=localStorage.getItem(STORE); if(r)state=Object.assign(state,JSON.parse(r));}catch(e){canSave=false;document.getElementById("hdr-save").textContent="● session only";} }
+
+const isDone=id=>state.completed.includes(id);
+const isUnlocked=id=>id===0||isDone(id-1);
+const allDone=()=>LEVELS.every(l=>isDone(l.id));
+const who=()=>{const n=(state.student||"").trim();return n?n.split(/\s+/)[0]:"operator";};
+
+/* ---------- DOM refs ---------- */
+const $=s=>document.querySelector(s);
+const termBody=$("#term-body"), cmdInput=$("#cmd"), bubble=$("#bubble");
+
+/* ---------- mascot ---------- */
+let bubbleTimer;
+function say(msg,ms=4200){
+  bubble.textContent=msg; bubble.classList.add("show");
+  clearTimeout(bubbleTimer); bubbleTimer=setTimeout(()=>bubble.classList.remove("show"),ms);
+}
+const cheers=[n=>`clean execution, ${n}. 👾`,n=>`nice, ${n} — that's the move.`,n=>`you're cooking now, ${n}.`,n=>`terminal velocity, ${n}.`,n=>`another door kicked open, ${n}.`,n=>`textbook, ${n}. on to the next.`,n=>`the server fears you now, ${n}.`];
+
+/* ---------- toast ---------- */
+function toast(html,ms=2600){
+  const t=document.createElement("div"); t.className="toast"; t.innerHTML=html;
+  $("#toast-area").appendChild(t); requestAnimationFrame(()=>t.classList.add("show"));
+  setTimeout(()=>{t.classList.remove("show");setTimeout(()=>t.remove(),300);},ms);
+}
+
+/* ---------- retro audio (synthesized, no files) ---------- */
+let audioCtx=null, masterGain=null, soundOn=true;
+function applyVolume(){ if(masterGain) masterGain.gain.value = (Math.max(0,Math.min(100,state.volume))/100)*0.3; }
+function initAudio(){
+  if(audioCtx)return;
+  try{
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    masterGain=audioCtx.createGain(); applyVolume();
+    masterGain.connect(audioCtx.destination);
+  }catch(e){ audioCtx=null; }
+}
+function unlockAudio(){ initAudio(); if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume(); }
+function blip(freq,dur,type="square",when=0,vol=1){
+  if(!soundOn)return; initAudio(); if(!audioCtx)return;
+  const t=audioCtx.currentTime+when;
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.001,vol),t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(t); o.stop(t+dur+0.03);
+}
+const SEMI=Math.pow(2,1/12);
+// arcade SFX — short + understated so they don't distract
+function sndCorrect(step=0){ const k=Math.pow(SEMI,Math.min(step,14)); blip(660*k,0.09,"square",0,0.9); blip(988*k,0.12,"square",0.085,0.9); }
+function sndWrong(){ blip(196,0.13,"triangle",0,0.55); blip(147,0.17,"triangle",0.10,0.55); }
+function sndNext(){ [523,659,784,1047].forEach((f,i)=>blip(f,0.10,"square",i*0.06,0.7)); }
+function sndHint(){ blip(880,0.06,"sine",0,0.5); blip(1175,0.07,"sine",0.06,0.4); }
+function sndReveal(){ blip(440,0.10,"triangle",0,0.5); blip(392,0.12,"triangle",0.10,0.45); }
+function sndStart(){ blip(330,0.08,"square",0,0.7); blip(440,0.09,"square",0.08,0.7); blip(660,0.16,"square",0.17,0.85); }
+function sndType(){ if(!state.typeTicks)return; blip(1400+Math.random()*250,0.018,"square",0,0.22); }
+function sndVictory(){
+  const m=[[523,0],[659,0.12],[784,0.24],[1047,0.34],[880,0.50],[1047,0.60],[1319,0.72]];
+  m.forEach(([f,w])=>blip(f,0.18,"square",w,0.85));
+  blip(523,0.6,"triangle",0.92,0.4); blip(784,0.6,"triangle",0.92,0.4); blip(1319,0.7,"triangle",0.92,0.5);
+}
+function updateSndChip(){ const c=$("#snd-toggle"); if(!c)return; c.textContent=soundOn?"🔊 sound":"🔇 muted"; c.classList.toggle("muted",!soundOn); }
+function updateKeyChip(){ const c=$("#key-toggle"); if(!c)return; c.innerHTML="⌨ keys&nbsp;"+(state.typeTicks?"on":"off"); c.classList.toggle("muted",!state.typeTicks); }
+function updateStreak(){
+  const el=$("#streak-num"); if(el)el.textContent=combo;
+  const chip=$("#hdr-streak"); if(chip)chip.classList.toggle("hot",combo>=3);
+}
+
+/* ---------- terminal print ---------- */
+function printLn(text,cls=""){ const d=document.createElement("div"); d.className="ln "+cls; d.textContent=text; termBody.appendChild(d); termBody.scrollTop=termBody.scrollHeight; }
+function printPrompt(cmd){ const lv=LEVELS[state.current]; const d=document.createElement("div"); d.className="ln";
+  d.innerHTML=`<span class="pr">${escapeHtml(lv.prompt||"$")}</span> ${escapeHtml(cmd)}`; termBody.appendChild(d); termBody.scrollTop=termBody.scrollHeight; }
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));}
+
+/* ---------- render ---------- */
+function renderNodes(){
+  const wrap=$("#nodes"); wrap.innerHTML="";
+  LEVELS.forEach(l=>{
+    const n=document.createElement("div");
+    n.className="node"+(isDone(l.id)?" done":"")+(l.id===state.current?" current":"")+(!isUnlocked(l.id)?" locked":"");
+    n.innerHTML=`<span>B${l.id}</span><small>${isDone(l.id)?"done":isUnlocked(l.id)?"open":"🔒"}</small>`;
+    n.title=`Bandit ${l.id} · ${l.title}`;
+    n.onclick=()=>{ if(!isUnlocked(l.id)){toast("🔒 Clear the level before it to unlock this one.");return;} goTo(l.id); };
+    wrap.appendChild(n);
+  });
+}
+function renderHeader(){
+  const done=state.completed.length;
+  $("#hdr-done").textContent=done;
+  $("#pct-num").textContent=Math.round(done/LEVELS.length*100);
+  let rank=RANKS[0][1]; RANKS.forEach(([t,r])=>{if(done>=t)rank=r;});
+  $("#hdr-rank").textContent=rank;
+}
+function renderLevel(){
+  const lv=LEVELS[state.current]; hintIdx=0; levelClean=true;
+  $("#lvl-eyebrow").textContent=lv.id;
+  $("#mission-no").textContent=`BANDIT ${lv.id}`;
+  $("#m-title").textContent=lv.title;
+  $("#concept").textContent=lv.concept;
+  $("#brief").innerHTML=lv.brief;
+  $("#objective").innerHTML=lv.objective;
+  $("#term-title").textContent=lv.termTitle||(lv.prompt? lv.prompt.replace(/[:~$]/g,'').trim()+" session":"session");
+  $("#prompt").textContent=lv.prompt||"$";
+  $("#teaches").innerHTML=lv.teaches;
+  $("#help-body").innerHTML=lv.help;
+  // breakdown hidden until solved (so notes are a reward, not a spoiler) — but show structure-only
+  renderBreakdown(isDone(lv.id));
+  // terminal content
+  termBody.innerHTML="";
+  if(isDone(lv.id)){
+    printLn("✓ mission already cleared — replaying your solution","ok");
+    printPrompt(state.commands[lv.id]||lv.solution);
+    lv.sample.forEach(s=>printLn(s, s.includes("SAMPLE-PW")||s.includes("real")? "note":"out"));
+  } else {
+    printLn(`// ${lv.title}`,"dim");
+    printLn("// type the command for this level below, then press Enter.","dim");
+  }
+  $("#btn-next").disabled=!isDone(lv.id)|| state.current>=LEVELS.length-1;
+  $("#btn-next").textContent = state.current>=LEVELS.length-1 ? "Curriculum complete 🏁" : "Next level →";
+  cmdInput.value=""; cmdInput.focus();
+  renderNodes(); renderHeader(); refreshCert();
+}
+function renderBreakdown(reveal){
+  const lv=LEVELS[state.current]; const ul=$("#breakdown"); ul.innerHTML="";
+  if(!reveal){
+    const li=document.createElement("li");
+    li.innerHTML=`<span class="empty-note">🔒 Solve the level (or reveal the solution) to unlock the full command breakdown. Concept introduced: <b style="color:var(--pink)">${lv.concept}</b>.</span>`;
+    ul.appendChild(li); return;
+  }
+  lv.breakdown.forEach(([code,desc])=>{
+    const li=document.createElement("li");
+    li.innerHTML=`<code>${escapeHtml(code)}</code><span>${desc}</span>`;
+    ul.appendChild(li);
+  });
+}
+
+/* ---------- actions ---------- */
+function goTo(id){ state.current=id; save(); renderLevel(); }
+
+function runCommand(){
+  unlockAudio();
+  const lv=LEVELS[state.current];
+  const cmd=cmdInput.value.trim();
+  if(!cmd){ say(`${who()}, type a command first 👀`); return; }
+  printPrompt(cmd);
+  if(lv.validate(cmd)){
+    const wasNew=!isDone(lv.id);
+    if(wasNew){
+      state.completed.push(lv.id);
+      state.times[lv.id]=Date.now();
+      if(levelClean) combo++; else combo=0;
+      if(combo>(state.bestStreak||0)) state.bestStreak=combo;
+      updateStreak();
+    }
+    state.commands[lv.id]=cmd; save();
+    printLn(`✓ correct, ${who()} — that's the technique.`,"ok");
+    lv.sample.forEach(s=>printLn(s, (s.includes("SAMPLE-PW")||s.includes("real")||s.includes("🎉"))?"note":"out"));
+    renderBreakdown(true);
+    toast(`<b>BANDIT ${lv.id}</b> cleared ✓`);
+    renderNodes(); renderHeader(); refreshCert();
+    $("#btn-next").disabled = state.current>=LEVELS.length-1;
+    if(allDone()){ celebrate(); }
+    else {
+      sndCorrect(wasNew?Math.max(0,combo-1):0);
+      if(wasNew && [3,5,8,12].includes(combo)){
+        toast(`🔥 <b>${combo} IN A ROW</b>, ${who()}!`,2600);
+        say(`🔥 ${combo}-streak, ${who()} — you're on fire!`);
+      } else {
+        say(cheers[Math.floor(Math.random()*cheers.length)](who()));
+      }
+    }
+  } else {
+    combo=0; levelClean=false; updateStreak();
+    sndWrong();
+    printLn(`✗ not quite, ${who()} — that won't get the password here.`,"err");
+    const h=lv.hints[Math.min(hintIdx,lv.hints.length-1)];
+    printLn("hint » "+h.replace(/<[^>]+>/g,''),"note");
+    say(`close, ${who()}! check the hint i dropped 💡`);
+    hintIdx=Math.min(hintIdx+1,lv.hints.length);
+  }
+  cmdInput.value="";
+}
+
+function showHint(){
+  const lv=LEVELS[state.current];
+  const h=lv.hints[Math.min(hintIdx,lv.hints.length-1)];
+  sndHint();
+  printLn("💡 hint » "+h.replace(/<[^>]+>/g,''),"note");
+  say(`you've got this, ${who()}. 👾`);
+  hintIdx=Math.min(hintIdx+1,lv.hints.length);
+}
+function showSolution(){
+  const lv=LEVELS[state.current];
+  combo=0; levelClean=false; updateStreak();
+  sndReveal();
+  printLn("👁 solution » "+lv.solution,"ok");
+  printLn("   (run this on the REAL server to capture the actual password)","dim");
+  renderBreakdown(true);
+  say(`revealed — but type it yourself to lock it in, ${who()}.`);
+}
+function nextLevel(){
+  if(state.current<LEVELS.length-1 && isDone(state.current)){
+    sndNext();
+    goTo(state.current+1);
+    say(`new mission loaded, ${who()}. let's go.`);
+  }
+}
+
+function celebrate(){
+  sndVictory();
+  toast(`<b>🏆 CURRICULUM COMPLETE</b> — bandit0 → bandit12`,4000);
+  say(`ALL 13 cleared, ${who()}. you absolute legend — grab your certificate ⬇`,6000);
+  refreshCert();
+}
+
+/* ---------- certificate ---------- */
+function refreshCert(){
+  const ready=allDone();
+  $("#btn-pdf").disabled=!ready;
+  $("#cert-lock").style.display=ready?"none":"inline";
+  if(ready)$("#cert-lock").textContent="";
+}
+
+function fmtDuration(ms){
+  if(!ms||ms<0)return "—";
+  const m=Math.round(ms/60000);
+  if(m<60)return m+" min";
+  return Math.floor(m/60)+"h "+(m%60)+"m";
+}
+
+function downloadPdf(){
+  state.student=$("#student").value.trim();
+  state.supervisor=$("#supervisor").value.trim();
+  state.cohort=$("#cohort").value.trim(); save();
+  if(!state.student){ say(`pop your name in first, ${who()} ✍️`); $("#student").focus(); return; }
+
+  if(!(window.jspdf&&window.jspdf.jsPDF)){
+    toast("PDF engine offline — open the downloaded HTML file in a browser and try again.",4200);
+    return;
+  }
+  const { jsPDF }=window.jspdf;
+  const doc=new jsPDF({unit:"pt",format:"a4"});
+  const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+  const ink="#0b1f17", green=[28,140,60], dark=[12,26,20], grey=[90,110,100];
+
+  // background + frame
+  doc.setFillColor(247,250,247); doc.rect(0,0,W,H,"F");
+  doc.setDrawColor(28,140,60); doc.setLineWidth(3); doc.rect(24,24,W-48,H-48);
+  doc.setLineWidth(0.7); doc.setDrawColor(150,180,160); doc.rect(34,34,W-68,H-68);
+
+  // header band
+  doc.setFillColor(11,31,23); doc.rect(34,34,W-68,72,"F");
+  doc.setFont("courier","bold"); doc.setTextColor(57,255,90); doc.setFontSize(22);
+  doc.text(">_ BANDIT BOOTCAMP", W/2, 70, {align:"center"});
+  doc.setFontSize(10); doc.setTextColor(170,220,190);
+  doc.text("OverTheWire Wargame · Linux & Shell Fundamentals · Levels 0–12", W/2, 90, {align:"center"});
+
+  // title
+  doc.setTextColor.apply(doc,dark); doc.setFont("times","bold"); doc.setFontSize(26);
+  doc.text("Certificate of Completion", W/2, 150, {align:"center"});
+  doc.setFont("times","italic"); doc.setFontSize(12); doc.setTextColor.apply(doc,grey);
+  doc.text("This certifies that", W/2, 176, {align:"center"});
+
+  // student name
+  doc.setFont("helvetica","bold"); doc.setFontSize(22); doc.setTextColor.apply(doc,green);
+  doc.text(state.student||"—", W/2, 206, {align:"center"});
+  doc.setDrawColor(200,210,205); doc.setLineWidth(0.6);
+  doc.line(W/2-150, 214, W/2+150, 214);
+
+  doc.setFont("times","normal"); doc.setFontSize(12); doc.setTextColor.apply(doc,dark);
+  doc.text("has successfully completed all 13 missions of the Bandit trainer,", W/2, 238, {align:"center"});
+  doc.text("demonstrating practical command-line and security fundamentals.", W/2, 256, {align:"center"});
+
+  // meta row
+  const dateStr=new Date().toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"});
+  doc.setFontSize(10); doc.setTextColor.apply(doc,grey);
+  let metaY=282;
+  doc.text("Date issued:  "+dateStr, 70, metaY);
+  if(state.cohort) doc.text("Cohort:  "+state.cohort, W-70, metaY, {align:"right"});
+  doc.text("Started:  "+new Date(state.startedAt).toLocaleDateString(), 70, metaY+16);
+  doc.text("Total time (approx):  "+fmtDuration(Date.now()-state.startedAt), W-70, metaY+16, {align:"right"});
+  doc.text("Best first-try streak:  "+(state.bestStreak||0)+" / 13", 70, metaY+32);
+  doc.text("Score:  13 / 13 missions cleared", W-70, metaY+32, {align:"right"});
+
+  // skills table
+  let y=326;
+  doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor.apply(doc,dark);
+  doc.text("Mission log", 70, y); y+=6;
+  doc.setDrawColor(28,140,60); doc.setLineWidth(1); doc.line(70, y, W-70, y); y+=16;
+  doc.setFontSize(8.5);
+  doc.setTextColor.apply(doc,grey);
+  doc.text("LV", 72, y); doc.text("MISSION", 100, y); doc.text("CONCEPT", 250, y); doc.text("COMMAND USED", 350, y);
+  y+=4; doc.setDrawColor(210,220,215); doc.setLineWidth(0.5); doc.line(70, y, W-70, y); y+=14;
+
+  doc.setFont("courier","normal"); doc.setFontSize(8); doc.setTextColor.apply(doc,dark);
+  LEVELS.forEach(l=>{
+    if(y>H-110){ doc.addPage(); y=70; }
+    const cmd=(state.commands[l.id]||l.solution);
+    doc.setTextColor(28,140,60); doc.text("B"+l.id, 72, y);
+    doc.setTextColor.apply(doc,dark);
+    doc.text(doc.splitTextToSize(l.title,140)[0], 100, y);
+    doc.setTextColor(180,60,160); doc.text(l.concept, 250, y);
+    doc.setTextColor.apply(doc,grey);
+    doc.text(doc.splitTextToSize(cmd,200)[0], 350, y);
+    y+=15;
+  });
+
+  // signatures
+  let sy=Math.min(y+30, H-90);
+  doc.setDrawColor(120,140,130); doc.setLineWidth(0.7);
+  doc.line(80, sy, 240, sy); doc.line(W-240, sy, W-80, sy);
+  doc.setFont("times","normal"); doc.setFontSize(9); doc.setTextColor.apply(doc,grey);
+  doc.text(state.student||"Student", 160, sy+14, {align:"center"});
+  doc.text("Student", 160, sy+26, {align:"center"});
+  doc.text(state.supervisor||"Supervisor", W-160, sy+14, {align:"center"});
+  doc.text("Supervisor", W-160, sy+26, {align:"center"});
+
+  // footer
+  doc.setFontSize(8); doc.setTextColor(28,140,60); doc.setFont("courier","bold");
+  doc.text("Trainer built by Mahmud Shuaib  ·  tekkmood", W/2, H-56, {align:"center"});
+  doc.setFont("courier","normal"); doc.setFontSize(7); doc.setTextColor(150,165,158);
+  doc.text("github.com/mahmusfifi   ·   mahmusart.github.io/portfolio   ·   101touchapps@gmail.com   ·   +234 703 834 1912", W/2, H-44, {align:"center"});
+  doc.setFontSize(7);
+  doc.text("Bandit Bootcamp — a study companion for the OverTheWire Bandit wargame · verify hands-on skills on the live server.", W/2, H-33, {align:"center"});
+
+  const safe=(state.student||"student").replace(/[^a-z0-9]+/gi,"_").toLowerCase();
+  doc.save(`bandit-bootcamp_${safe}.pdf`);
+  toast("⬇ Certificate downloaded");
+  say(`certificate exported, ${who()} — send it off! 🎓`);
+}
+
+/* ---------- reset ---------- */
+function resetProgress(){
+  if(!confirm("Wipe all progress and start over from Bandit 0?"))return;
+  state={current:0,completed:[],commands:{},times:{},student:$("#student").value,supervisor:$("#supervisor").value,cohort:$("#cohort").value,startedAt:Date.now(),
+    volume:state.volume,typeTicks:state.typeTicks,soundOn:state.soundOn,bestStreak:0};
+  combo=0; updateStreak();
+  save(); renderLevel(); toast("Progress reset"); say(`fresh start, ${who()}. back to bandit0 👾`);
+}
+
+/* ---------- wire up ---------- */
+$("#btn-run").onclick=runCommand;
+$("#btn-hint").onclick=showHint;
+$("#btn-solution").onclick=showSolution;
+$("#btn-next").onclick=nextLevel;
+$("#btn-pdf").onclick=downloadPdf;
+$("#btn-reset").onclick=resetProgress;
+$("#ghost").onclick=()=>say([`need a hand, ${who()}? hit the 💡 hint button.`,"every command teaches one idea. collect them all.",`stuck, ${who()}? the field manual under the terminal helps.`,"run real commands on the real server too — i only check technique."][Math.floor(Math.random()*4)]);
+$("#snd-toggle").onclick=()=>{ soundOn=!soundOn; state.soundOn=soundOn; save(); updateSndChip(); if(soundOn){ unlockAudio(); sndHint(); } };
+$("#key-toggle").onclick=()=>{ state.typeTicks=!state.typeTicks; save(); updateKeyChip(); if(state.typeTicks){ unlockAudio(); sndType(); } };
+$("#vol").addEventListener("input",e=>{ state.volume=+e.target.value; unlockAudio(); applyVolume(); save(); });
+$("#vol").addEventListener("change",()=>{ if(soundOn) sndHint(); });
+cmdInput.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){ runCommand(); return; }
+  if(state.typeTicks && (e.key.length===1 || e.key==="Backspace")) sndType();
+});
+bootStartTypeTick();
+["student","supervisor","cohort"].forEach(id=>$("#"+id).addEventListener("input",e=>{state[id]=e.target.value;save();}));
+function bootStartTypeTick(){ const b=$("#boot-name"); if(b)b.addEventListener("keydown",e=>{ if(state.typeTicks && (e.key.length===1||e.key==="Backspace")) sndType(); }); }
+
+/* ---------- boot / name gate ---------- */
+const bootEl=$("#boot"), bootName=$("#boot-name"), bootStart=$("#boot-start");
+function showBoot(){
+  const known=!!(state.student&&state.student.trim());
+  bootName.value=state.student||"";
+  bootStart.textContent= known ? "▶ CONTINUE" : "▶ INITIALIZE";
+  $("#boot-welcome").textContent= known ? `WELCOME BACK, ${state.student.toUpperCase()}` : "ENTER YOUR CALLSIGN";
+  $("#boot-sub").textContent= known ? "progress restored on this device. ready when you are." : "this name powers your mission feedback — make it yours.";
+  bootEl.classList.add("show");
+  setTimeout(()=>bootName.focus(),120);
+}
+function startGame(){
+  const n=bootName.value.trim();
+  if(!n){
+    const card=bootEl.querySelector(".boot-card");
+    card.classList.add("shake"); sndWrong();
+    $("#boot-sub").textContent="⚠ callsign required to deploy.";
+    setTimeout(()=>card.classList.remove("shake"),460);
+    return;
+  }
+  state.student=n; save();
+  $("#student").value=n;
+  unlockAudio(); sndStart();
+  bootEl.classList.remove("show");
+  renderLevel();
+  setTimeout(()=>say(`welcome aboard, ${who()}. let's crack bandit0 👾`,5200),320);
+}
+bootStart.onclick=startGame;
+bootName.addEventListener("keydown",e=>{ if(e.key==="Enter")startGame(); });
+
+/* ---------- boot ---------- */
+load();
+soundOn = state.soundOn!==false;
+if(typeof state.volume!=="number") state.volume=55;
+$("#vol").value=state.volume; applyVolume();
+updateSndChip(); updateKeyChip(); updateStreak();
+$("#student").value=state.student||""; $("#supervisor").value=state.supervisor||""; $("#cohort").value=state.cohort||"";
+if(state.current>LEVELS.length-1)state.current=LEVELS.length-1;
+renderLevel();
+showBoot();
+
+/* ---------- matrix rain (subtle) ---------- */
+(function(){
+  const c=$("#matrix"), x=c.getContext("2d");
+  let cols,drops,fs=14;
+  function size(){ c.width=innerWidth; c.height=innerHeight; cols=Math.floor(c.width/fs); drops=Array(cols).fill(1); }
+  size(); addEventListener("resize",size);
+  const glyphs="01<>/{}#$%*ｱｲｳｴｵｶｷ01ssh cat grep find tr".split("");
+  let last=0;
+  function draw(t){
+    if(t-last>70){ last=t;
+      x.fillStyle="rgba(7,11,18,0.25)"; x.fillRect(0,0,c.width,c.height);
+      x.fillStyle="#39ff14"; x.font=fs+"px monospace";
+      for(let i=0;i<drops.length;i++){
+        x.fillText(glyphs[Math.floor(Math.random()*glyphs.length)], i*fs, drops[i]*fs);
+        if(drops[i]*fs>c.height&&Math.random()>0.975)drops[i]=0;
+        drops[i]++;
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
